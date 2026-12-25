@@ -44,6 +44,7 @@ body.coast.touch #ora,body.coast.touch #soldi{font-size:14px}body.coast.touch #c
 #mpCrea,#mpEntra,#mpGioca{background:#ffd23f!important;color:#1a1a1a!important;border-color:#ffd23f!important}
 #mpCodice{font:900 26px ui-monospace,monospace;letter-spacing:.08em;margin-top:8px;user-select:all;-webkit-user-select:all;word-break:break-all}#mpP .mpN{font-size:11.5px;opacity:.65}
 #cuore{color:#ff5c8a;font-weight:800;font-size:13px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}#cuore.basso{color:#ff3b30;animation:batte .6s infinite}@keyframes batte{50%{opacity:.35}}
+#mpP select{width:100%;font:600 16px system-ui,sans-serif;padding:9px;border-radius:8px;border:1px solid #4d7080;background:#07161d;color:#fff;touch-action:manipulation}
 </style><style>#cSalta{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));z-index:2;font-size:14px;padding:10px 16px;background:#000a;touch-action:manipulation}</style>
 </head><body>
 <title>Porto Faro</title>
@@ -215,7 +216,7 @@ body:has(#cine.on) :is(#avviso,#guida,#colonna,#touch,.barra,#info){visibility:h
 </div></div>
 <div id="mpP" hidden><div class="mpS"><h2>Multiplayer</h2>
 <label for="mpNome">Il tuo nome</label><input id="mpNome" maxlength="14" autocomplete="off" placeholder="Giocatore">
-<div id="mpForm"><button id="mpCrea" type="button">Crea stanza</button><label for="mpIn">Oppure entra con il codice di un amico</label><input id="mpIn" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button id="mpEntra" type="button">Entra</button></div>
+<div id="mpForm"><label for="mpMap">In quale città giocate?</label><select id="mpMap"><option value="mare">🌴 Città sul mare (nuova)</option><option value="base">Porto Faro</option><option value="spazio">🚀 Spazio</option></select><button id="mpCrea" type="button">Crea stanza</button><label for="mpIn">Oppure entra con il codice di un amico</label><input id="mpIn" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button id="mpEntra" type="button">Entra</button></div>
 <div id="mpDentro" hidden><div id="mpCodice"></div><p id="mpLista"></p><button id="mpCopia" type="button">Copia codice</button><button id="mpGioca" type="button">Gioca</button><button id="mpLascia" type="button">Esci dalla stanza</button></div>
 <p id="mpStat" role="status"></p><p class="mpN">Fino a 4 giocatori, con voce. Entra solo con persone che conosci: il collegamento è diretto tra i telefoni e può rivelare il tuo indirizzo IP.</p>
 <button id="mpX" type="button">Chiudi</button></div></div>
@@ -3974,9 +3975,13 @@ async function mpAvvia(crea,info){if(MP.busy||MP.on)return;
 function mpApri(){$('mpP').hidden=false;mpUi()}
 $('mpOpen').onclick=mpApri;$('mpB').onclick=()=>{setPause(true);mpApri()};
 $('mpX').onclick=()=>{$('mpP').hidden=true};
-$('mpCrea').onclick=()=>mpAvvia(true);
+const mpQui=()=>NW?(COAST?'mare':'spazio'):'base';
+$('mpMap').value=NW?mpQui():'mare';
+$('mpCrea').onclick=()=>{const v=$('mpMap').value;if(v===mpQui()){mpAvvia(true);return}
+ try{sessionStorage.setItem('pf-host',v);localStorage.setItem('pf-nome',mpName())}catch(e){mpStat('Il browser non permette di cambiare mappa.');return}
+ vaiMondo(v==='base'?0:1000+Math.floor(Math.random()*2e9),v==='base'?'mare':v)};
 $('mpEntra').onclick=()=>{const info=mpLeggi($('mpIn').value);if(!info){mpStat('Codice non valido.');return}
- if(info.world!==WORLD||(info.world&&info.style!==(COAST?'mare':'spazio'))){try{sessionStorage.setItem('pf-join',info.code)}catch(e){mpStat('Il browser non permette di cambiare mappa.');return}vaiMondo(info.world,info.style);return}
+ if(info.world!==WORLD||(info.world&&info.style!==(COAST?'mare':'spazio'))){try{if($('mpNome').value.trim())localStorage.setItem('pf-nome',mpName());sessionStorage.setItem('pf-join',info.code)}catch(e){mpStat('Il browser non permette di cambiare mappa.');return}vaiMondo(info.world,info.style);return}
  mpAvvia(false,info)};
 $('mpGioca').onclick=()=>{$('mpP').hidden=true;$('gioca').click()};
 $('mpLascia').onclick=()=>mpEsci('Sei uscito dalla stanza.');
@@ -3984,7 +3989,7 @@ $('mpCopia').onclick=()=>{const fatto=()=>mpStat('Codice copiato.');try{navigato
 $('mpMicB').onclick=e=>{e.target.blur();if(!MP.micOk){say('Microfono non disponibile',2);return}MP.mute=!MP.mute;for(const tr of MP.stream.getAudioTracks())tr.enabled=!MP.mute;mpUi()};
 for(const id of['mpIn','mpNome'])for(const ev of['keydown','keyup'])$(id).addEventListener(ev,e=>e.stopPropagation());
 addEventListener('pagehide',()=>{if(MP.on||MP.busy)mpEsci()});
-try{$('mpNome').value=localStorage.getItem('pf-nome')||'';const j=sessionStorage.getItem('pf-join');if(j){sessionStorage.removeItem('pf-join');$('mpIn').value=j;mpApri();mpStat('Mappa dell\u2019amico caricata: scrivi il tuo nome e premi Entra.')}}catch(e){}
+try{$('mpNome').value=localStorage.getItem('pf-nome')||'';const j=sessionStorage.getItem('pf-join');if(sessionStorage.getItem('pf-host')){sessionStorage.removeItem('pf-host');$('mpMap').value=NW?(COAST?'mare':'spazio'):'base';mpApri();mpStat('Citt\u00e0 pronta: premi Crea stanza.')}if(j){sessionStorage.removeItem('pf-join');$('mpIn').value=j;mpApri();mpStat('Mappa dell\u2019amico caricata: scrivi il tuo nome e premi Entra.')}}catch(e){}
 function loop(now){
  try{pollPad(now)}catch(e){}
  let dt=(now-last)/1000;if(!(dt>0))dt=0;if(dt>.05)dt=.05;last=now;
